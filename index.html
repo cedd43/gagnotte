@@ -31,7 +31,9 @@ body.public{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.
 <p><a href="admin.html">Accès organisateur</a></p>
 </main><script>
 const $=id=>document.getElementById(id);
-fetch('data.json?t='+Date.now()).then(r=>r.json()).then(d=>{
+const lire=(u,o)=>fetch(u,o).then(r=>{if(!r.ok)throw 0;return r.json()});
+lire('https://api.github.com/repos/cedd43/gagnotte/contents/data.json',{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'}})
+.catch(()=>lire('data.json?t='+Date.now())).then(d=>{
  $('total').textContent=(d.cents/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
  $('infos').textContent=d.participants+' participant(s).'+(d.maj?' Mise à jour le '+new Date(d.maj).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'})+'.':'');
 }).catch(()=>$('infos').textContent='Montant indisponible, réessayez plus tard.');

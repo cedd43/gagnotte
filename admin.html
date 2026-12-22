@@ -5,7 +5,9 @@
 <p id="resume"></p>
 <form id="f"><input id="nom" placeholder="Nom" required><input id="montant" placeholder="Montant en €" inputmode="decimal" required><select id="mode"><option>Espèces</option><option>PayPal</option><option>Wero</option></select><button>Ajouter</button></form>
 <ul id="liste"></ul>
-<button id="pub">Télécharger data.json (à mettre sur GitHub)</button>
+<input type="password" id="cle" placeholder="Clé GitHub (à coller une seule fois)" autocomplete="off">
+<button id="pub">Publier le total maintenant</button>
+<p id="etat" role="status"></p>
 <button id="save">Télécharger une sauvegarde</button>
 <label>Restaurer une sauvegarde <input type="file" id="rest" accept=".json"></label>
 <p><a href="index.html">Voir la page publique</a></p>
@@ -14,7 +16,7 @@ const HASH='040b94821ced20e49d9c8aeaae72036886318fdbaa556e7d9a897f1d80fdb792',$=
 let rows=[];try{rows=JSON.parse(localStorage.getItem('coline'))||[]}catch(e){}
 const somme=a=>a.reduce((s,r)=>s+r.cents,0);
 const nb=()=>new Set(rows.map(r=>r.nom.toLowerCase())).size;
-function store(){try{localStorage.setItem('coline',JSON.stringify(rows))}catch(e){alert('Enregistrement impossible sur cet appareil.')}draw()}
+function store(){try{localStorage.setItem('coline',JSON.stringify(rows))}catch(e){alert('Enregistrement impossible sur cet appareil.')}draw();publier()}
 function draw(){
  $('resume').textContent=`Total ${eur(somme(rows))}, ${nb()} participant(s). `+['Espèces','PayPal','Wero'].map(m=>m+' : '+eur(somme(rows.filter(r=>r.mode===m)))).join(', ');
  $('liste').replaceChildren(...rows.map((r,i)=>{const li=document.createElement('li'),b=document.createElement('button');
@@ -30,7 +32,23 @@ $('f').onsubmit=e=>{e.preventDefault();
  if(!nom||!(v>0)){alert('Indiquez un nom et un montant valide.');return}
  rows.push({nom,cents:Math.round(v*100),mode:$('mode').value,date:Date.now()});$('f').reset();store()};
 function dl(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;a.click()}
-$('pub').onclick=()=>dl('data.json',{cents:somme(rows),participants:nb(),maj:rows.reduce((m,r)=>Math.max(m,r.date),0)});
+const API='https://api.github.com/repos/cedd43/gagnotte/contents/data.json';
+let file=Promise.resolve();
+function publier(){file=file.then(envoyer).catch(e=>$('etat').textContent='⚠️ Non publié : '+e.message)}
+async function envoyer(){
+ const cle=localStorage.getItem('cle');
+ if(!cle)throw Error('collez d’abord votre clé GitHub.');
+ $('etat').textContent='Publication…';
+ const headers={Authorization:'Bearer '+cle,Accept:'application/vnd.github+json'};
+ const g=await fetch(API,{headers,cache:'no-store'});
+ if(!g.ok)throw Error('clé refusée ou fichier introuvable ('+g.status+').');
+ const d={cents:somme(rows),participants:nb(),maj:rows.reduce((m,r)=>Math.max(m,r.date),0)};
+ const p=await fetch(API,{method:'PUT',headers,body:JSON.stringify({message:'Mise à jour du total',content:btoa(JSON.stringify(d)),sha:(await g.json()).sha})});
+ if(!p.ok)throw Error('écriture refusée ('+p.status+'). Vérifiez le droit « Contents : Read and write ».');
+ $('etat').textContent='✅ Total publié : '+eur(d.cents);
+}
+$('cle').onchange=()=>{localStorage.setItem('cle',$('cle').value.trim());$('cle').value='';publier()};
+$('pub').onclick=publier;
 $('save').onclick=()=>dl('sauvegarde-gagnotte.json',rows);
 $('rest').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d))throw 0;if(confirm('Remplacer la liste actuelle ?')){rows=d;store()}}catch(x){alert('Fichier non valide.')}};
 </script></body></html>
