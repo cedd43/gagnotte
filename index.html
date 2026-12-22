@@ -1,0 +1,18 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gagnotte pour Coline</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>Gagnotte pour Coline 🎁</h1>
+<div id="total">…</div>
+<p id="infos"></p>
+<p><strong id="fin"></strong></p>
+<p>Participation en espèces, PayPal ou Wero.</p>
+<p><a href="admin.html">Accès organisateur</a></p>
+</main><script>
+const $=id=>document.getElementById(id);
+fetch('data.json?t='+Date.now()).then(r=>r.json()).then(d=>{
+ $('total').textContent=(d.cents/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+ $('infos').textContent=d.participants+' participant(s).'+(d.maj?' Mise à jour le '+new Date(d.maj).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'})+'.':'');
+}).catch(()=>$('infos').textContent='Montant indisponible, réessayez plus tard.');
+const FIN=new Date('2027-01-10T23:59:00+01:00');
+function compte(){const s=Math.floor((FIN-Date.now())/1000);
+ $('fin').textContent=s>0?`Fin dans ${Math.floor(s/86400)} j ${Math.floor(s%86400/3600)} h ${Math.floor(s%3600/60)} min ${s%60} s`:'La gagnotte est terminée.';}
+compte();setInterval(compte,1000);
+</script></body></html>

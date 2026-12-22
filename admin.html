@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gagnotte – organisateur</title><link rel="stylesheet" href="style.css"></head><body><main>
+<form id="login"><h1>Connexion</h1><input type="password" id="mdp" placeholder="Mot de passe" required><button>Entrer</button><p id="err"></p></form>
+<section id="app" hidden>
+<h1>Détail des participations</h1>
+<p id="resume"></p>
+<form id="f"><input id="nom" placeholder="Nom" required><input id="montant" placeholder="Montant en €" inputmode="decimal" required><select id="mode"><option>Espèces</option><option>PayPal</option><option>Wero</option></select><button>Ajouter</button></form>
+<ul id="liste"></ul>
+<button id="pub">Télécharger data.json (à mettre sur GitHub)</button>
+<button id="save">Télécharger une sauvegarde</button>
+<label>Restaurer une sauvegarde <input type="file" id="rest" accept=".json"></label>
+<p><a href="index.html">Voir la page publique</a></p>
+</section></main><script>
+const HASH='040b94821ced20e49d9c8aeaae72036886318fdbaa556e7d9a897f1d80fdb792',$=id=>document.getElementById(id),eur=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+let rows=[];try{rows=JSON.parse(localStorage.getItem('coline'))||[]}catch(e){}
+const somme=a=>a.reduce((s,r)=>s+r.cents,0);
+const nb=()=>new Set(rows.map(r=>r.nom.toLowerCase())).size;
+function store(){try{localStorage.setItem('coline',JSON.stringify(rows))}catch(e){alert('Enregistrement impossible sur cet appareil.')}draw()}
+function draw(){
+ $('resume').textContent=`Total ${eur(somme(rows))}, ${nb()} participant(s). `+['Espèces','PayPal','Wero'].map(m=>m+' : '+eur(somme(rows.filter(r=>r.mode===m)))).join(', ');
+ $('liste').replaceChildren(...rows.map((r,i)=>{const li=document.createElement('li'),b=document.createElement('button');
+  li.textContent=`${r.nom} : ${eur(r.cents)}, ${r.mode}, le ${new Date(r.date).toLocaleDateString('fr-FR')}`;
+  b.textContent='Supprimer';b.onclick=()=>{if(confirm('Supprimer '+r.nom+' ?')){rows.splice(i,1);store()}};li.append(b);return li}));
+}
+$('login').onsubmit=async e=>{e.preventDefault();
+ const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('mdp').value)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ if(h!==HASH){$('err').textContent='Mot de passe incorrect.';return}
+ $('login').hidden=true;$('app').hidden=false;draw()};
+$('f').onsubmit=e=>{e.preventDefault();
+ const nom=$('nom').value.trim(),v=Number($('montant').value.replace(/[\s€]/g,'').replace(',','.'));
+ if(!nom||!(v>0)){alert('Indiquez un nom et un montant valide.');return}
+ rows.push({nom,cents:Math.round(v*100),mode:$('mode').value,date:Date.now()});$('f').reset();store()};
+function dl(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;a.click()}
+$('pub').onclick=()=>dl('data.json',{cents:somme(rows),participants:nb(),maj:rows.reduce((m,r)=>Math.max(m,r.date),0)});
+$('save').onclick=()=>dl('sauvegarde-gagnotte.json',rows);
+$('rest').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d))throw 0;if(confirm('Remplacer la liste actuelle ?')){rows=d;store()}}catch(x){alert('Fichier non valide.')}};
+</script></body></html>
